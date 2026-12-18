@@ -11,6 +11,7 @@ window.BYZAN_CFG = {
     'Manager',
     'Creative Division',
     'Course Instructor',
+    'Course Manager',
     'Executive',
   ],
 };
