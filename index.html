@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ID Card Byzan</title>
+  <meta name="theme-color" content="#0d6437">
+  <link rel="icon" href="assets/logo.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <img src="assets/logo.png" alt="Byzan">
+    <div>
+      <h1>ID Card Byzan</h1>
+      <p>Isi data, atur foto, lalu simpan JPG</p>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. PREVIEW -->
+    <section class="panel" id="secPreview">
+      <h2>Preview kartu</h2>
+      <div class="cards">
+        <canvas id="cvFront" width="600" height="1050"></canvas>
+        <canvas id="cvBack" width="600" height="1050"></canvas>
+      </div>
+      <p class="hint" id="qrHint">QR di belakang masih contoh. QR asli muncul setelah kamu menekan tombol "Buat QR &amp; simpan profil" di bawah.</p>
+    </section>
+
+    <!-- 2. INPUT -->
+    <section class="panel">
+      <h2>1. Data kartu</h2>
+
+      <label for="fNick">Nama panggilan <small>(tampil di kartu)</small> <span class="req">*</span></label>
+      <input type="text" id="fNick" maxlength="40" autocomplete="off" placeholder="contoh: Rifa">
+
+      <label for="fFull">Nama lengkap <span class="req">*</span></label>
+      <input type="text" id="fFull" maxlength="120" autocomplete="name" placeholder="contoh: Muhammad Rifa Alfarizi">
+
+      <label for="fRole">Jabatan <span class="req">*</span></label>
+      <select id="fRole"><option value="">Pilih</option></select>
+
+      <label for="fBirth">Tanggal lahir <small>(jadi nomor ID: 00 + tgl + bln + thn)</small> <span class="req">*</span></label>
+      <input type="date" id="fBirth">
+
+      <div class="sep"></div>
+      <h2 style="margin-top:12px">2. Kontak <small style="font-weight:500;color:var(--muted)">(tampil di halaman yang dibuka lewat QR)</small></h2>
+
+      <label for="fEmail">Email</label>
+      <input type="email" id="fEmail" maxlength="160" autocomplete="email" placeholder="nama@gmail.com">
+
+      <div class="row2">
+        <div>
+          <label for="fWa">No WhatsApp</label>
+          <input type="tel" id="fWa" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="08xxxxxxxxxx">
+        </div>
+        <div>
+          <label for="fIg">Akun Instagram</label>
+          <input type="text" id="fIg" maxlength="60" autocomplete="off" placeholder="@username">
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>3. Foto</h2>
+      <label class="file-drop" for="fPhoto">
+        <span id="photoLabel">Pilih / ambil foto</span>
+        <input type="file" id="fPhoto" accept="image/*">
+      </label>
+      <div class="bar" id="bar"><i id="barFill"></i></div>
+      <p class="status" id="photoStatus">Background dihapus otomatis, diubah jadi hitam-putih, lalu di-crop sendiri. Pakai foto setengah badan, wajah jelas.</p>
+
+      <label class="check"><input type="checkbox" id="cTransparent"> Foto ini sudah tanpa background (PNG transparan)</label>
+      <label for="fQuality" style="margin-top:12px">Kualitas hapus background</label>
+      <select id="fQuality">
+        <option value="isnet_fp16">Halus (unduh model ±80 MB, sekali saja)</option>
+        <option value="isnet_quint8">Hemat data (±40 MB, tepi kurang halus)</option>
+      </select>
+
+      <details id="adjust">
+        <summary>Atur foto manual</summary>
+        <div class="sliders">
+          <div class="sl"><span>Zoom</span><input type="range" id="sZoom" min="50" max="220" value="100"><output id="oZoom">100%</output></div>
+          <div class="sl"><span>Geser kiri-kanan</span><input type="range" id="sDx" min="-250" max="250" value="0"><output id="oDx">0</output></div>
+          <div class="sl"><span>Geser atas-bawah</span><input type="range" id="sDy" min="-250" max="250" value="0"><output id="oDy">0</output></div>
+          <div class="sl"><span>Kontras</span><input type="range" id="sContrast" min="80" max="180" value="115"><output id="oContrast">1.15</output></div>
+          <div class="sl"><span>Haluskan tepi</span><input type="range" id="sSmooth" min="0" max="5" value="2"><output id="oSmooth">2</output></div>
+        </div>
+        <label class="check"><input type="checkbox" id="cBw" checked> Hitam-putih</label>
+        <div class="btns"><button type="button" class="btn ghost" id="btnAuto">Auto-crop ulang</button></div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <button type="button" class="btn orange full" id="btnSave">Buat QR &amp; simpan profil</button>
+      <p class="status" id="saveStatus"></p>
+    </section>
+
+    <!-- 3. MOCKUP + SIMPAN -->
+    <section class="panel">
+      <h2>Hasil mockup</h2>
+      <canvas id="cvMock" width="1200" height="1200"></canvas>
+      <div class="btns">
+        <button type="button" class="btn" id="btnFront" disabled>Simpan depan (JPG)</button>
+        <button type="button" class="btn" id="btnBack" disabled>Simpan belakang (JPG)</button>
+        <button type="button" class="btn" id="btnMock" disabled>Simpan mockup (JPG)</button>
+      </div>
+      <div class="btns">
+        <button type="button" class="btn ghost" id="btnShare" disabled>Bagikan / simpan ke Galeri</button>
+        <button type="button" class="btn ghost" id="btnNew">Buat kartu orang lain</button>
+      </div>
+      <p class="note" id="dlNote">Tombol simpan aktif setelah QR dibuat dan foto sudah dipilih. JPG kartu berukuran 1200 × 2100 px.</p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
