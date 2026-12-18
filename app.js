@@ -26,7 +26,7 @@
     saved: null,          // {slug, token, photoUrl, photoVersion}
   };
 
-  let imgFront, imgBack;
+  let imgFront, imgBack, imgMock;
   const cvFront = $('#cvFront'), cvBack = $('#cvBack'), cvMock = $('#cvMock');
 
   // ------------------------------------------------------------- utilities
@@ -152,110 +152,57 @@
   }
 
   // ------------------------------------------------------------------ mockup
-  function drawHanging(ctx, art, cx, cy, angle, strapTo) {
-    const cw = 400, ch = 700;
-    const cos = Math.cos(angle), sin = Math.sin(angle);
-    const toWorld = (lx, ly) => [cx + lx * cos - ly * sin, cy + lx * sin + ly * cos];
-    const clipLocal = [0, -ch / 2 - 112];
-    const [px, py] = toWorld(clipLocal[0], clipLocal[1]);
+  // Posisi kartu pada foto mockup (assets/mockup.jpg, 1254 x 1254)
+  const SLOT_FRONT = { x: 186, y: 560, w: 360, h: 571 };
+  const SLOT_BACK = { x: 710, y: 560, w: 360, h: 571 };
 
-    // tali (lanyard)
-    const dx = strapTo[0] - px, dy = strapTo[1] - py;
-    const len = Math.hypot(dx, dy);
-    const nx = -dy / len, ny = dx / len;
-    const half = 34;
-    const g = ctx.createLinearGradient(px - nx * half, py - ny * half, px + nx * half, py + ny * half);
-    g.addColorStop(0, '#0a5a30');
-    g.addColorStop(0.5, '#118044');
-    g.addColorStop(1, '#0a5a30');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(px - nx * half, py - ny * half);
-    ctx.lineTo(strapTo[0] - nx * half, strapTo[1] - ny * half);
-    ctx.lineTo(strapTo[0] + nx * half, strapTo[1] + ny * half);
-    ctx.lineTo(px + nx * half, py + ny * half);
-    ctx.closePath();
+  function drawInSlot(ctx, art, s) {
+    // 1) tutup kartu contoh di dalam sleeve plastik
+    const fill = ctx.createLinearGradient(0, s.y, 0, s.y + s.h);
+    fill.addColorStop(0, '#f7f7f6');
+    fill.addColorStop(1, '#e8e8e7');
+    ctx.fillStyle = fill;
+    rr(ctx, s.x - 1, s.y - 1, s.w + 2, s.h + 2, 24);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.18)';
-    ctx.lineWidth = 2;
-    for (const k of [-0.62, 0.62]) {
-      ctx.beginPath();
-      ctx.moveTo(px + nx * half * k, py + ny * half * k);
-      ctx.lineTo(strapTo[0] + nx * half * k, strapTo[1] + ny * half * k);
-      ctx.stroke();
-    }
 
-    // kartu
+    // 2) kartu kita, tinggi penuh, rasio asli (nggak ditarik), di tengah slot
+    const h = s.h, w = (h * W) / H;
+    const x = s.x + (s.w - w) / 2, y = s.y;
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-
-    ctx.shadowColor = 'rgba(0,0,0,.30)';
-    ctx.shadowBlur = 46;
-    ctx.shadowOffsetY = 26;
-    ctx.fillStyle = '#f7f7f5';
-    rr(ctx, -cw / 2 - 9, -ch / 2 - 50, cw + 18, ch + 59, 36);
+    ctx.shadowColor = 'rgba(0,0,0,.28)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = '#fff';
+    rr(ctx, x, y, w, h, 17);
     ctx.fill();
-    ctx.shadowColor = 'transparent';
-
-    ctx.save();
-    rr(ctx, -cw / 2, -ch / 2, cw, ch, 28);
-    ctx.clip();
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(art, -cw / 2, -ch / 2, cw, ch);
-    const gl = ctx.createLinearGradient(-cw / 2, -ch / 2, cw / 2, ch / 2);
-    gl.addColorStop(0, 'rgba(255,255,255,.16)');
-    gl.addColorStop(0.45, 'rgba(255,255,255,0)');
-    gl.addColorStop(1, 'rgba(0,0,0,.07)');
-    ctx.fillStyle = gl;
-    ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
     ctx.restore();
 
-    // lubang kartu
-    ctx.fillStyle = '#d9d3c8';
-    rr(ctx, -36, -ch / 2 - 34, 72, 16, 8);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.25)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.save();
+    rr(ctx, x, y, w, h, 17);
+    ctx.clip();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(art, x, y, w, h);
+    ctx.restore();
 
-    // kait logam
-    const mg = ctx.createLinearGradient(-24, 0, 24, 0);
-    mg.addColorStop(0, '#9c9c9c');
-    mg.addColorStop(0.35, '#f3f3f3');
-    mg.addColorStop(0.7, '#b8b8b8');
-    mg.addColorStop(1, '#8d8d8d');
-    ctx.fillStyle = mg;
-    rr(ctx, -24, -ch / 2 - 114, 48, 66, 16);
-    ctx.fill();
-    ctx.fillStyle = '#e9e4da';
-    rr(ctx, -12, -ch / 2 - 100, 24, 30, 10);
-    ctx.fill();
-    ctx.strokeStyle = '#7d7d7d';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, -ch / 2 - 50);
-    ctx.lineTo(0, -ch / 2 - 22);
-    ctx.stroke();
+    // 3) pantulan plastik tipis di atas semuanya
+    ctx.save();
+    rr(ctx, s.x, s.y, s.w, s.h, 22);
+    ctx.clip();
+    const gl = ctx.createLinearGradient(s.x, s.y, s.x + s.w, s.y + s.h);
+    gl.addColorStop(0, 'rgba(255,255,255,.20)');
+    gl.addColorStop(0.35, 'rgba(255,255,255,0)');
+    gl.addColorStop(0.7, 'rgba(255,255,255,0)');
+    gl.addColorStop(1, 'rgba(255,255,255,.10)');
+    ctx.fillStyle = gl;
+    ctx.fillRect(s.x, s.y, s.w, s.h);
     ctx.restore();
   }
 
   function drawMock() {
     const ctx = cvMock.getContext('2d');
-    const MW = cvMock.width, MH = cvMock.height;
-    const bg = ctx.createLinearGradient(0, 0, 0, MH);
-    bg.addColorStop(0, '#efebe4');
-    bg.addColorStop(1, '#dcd6cb');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, MW, MH);
-    const vg = ctx.createRadialGradient(MW / 2, MH / 2, 200, MW / 2, MH / 2, 900);
-    vg.addColorStop(0, 'rgba(255,255,255,.35)');
-    vg.addColorStop(1, 'rgba(0,0,0,.06)');
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, MW, MH);
-
-    drawHanging(ctx, cvFront, 330, 700, -0.14, [470, -60]);
-    drawHanging(ctx, cvBack, 870, 700, 0.14, [730, -60]);
+    ctx.drawImage(imgMock, 0, 0, cvMock.width, cvMock.height);
+    drawInSlot(ctx, cvFront, SLOT_FRONT);
+    drawInSlot(ctx, cvBack, SLOT_BACK);
   }
 
   // --------------------------------------------------------------- redraw
@@ -758,9 +705,10 @@
     restoreLocal();
     syncSliders();
     try {
-      [imgFront, imgBack] = await Promise.all([
+      [imgFront, imgBack, imgMock] = await Promise.all([
         loadImg('assets/front.png'),
         loadImg('assets/back.png'),
+        loadImg('assets/mockup.jpg'),
         document.fonts.load('700 74px Montserrat'),
         document.fonts.load('400 22px Montserrat'),
       ]);
