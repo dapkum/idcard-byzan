@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Dashboard ID Card Byzan</title>
+  <meta name="theme-color" content="#0d6437">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="wide">
+  <header class="top">
+    <img src="assets/logo.png" alt="Byzan">
+    <div>
+      <h1>Dashboard ID Card</h1>
+      <p id="count">Khusus admin</p>
+    </div>
+    <button type="button" class="topBtn" id="btnLogout" hidden>Keluar</button>
+  </header>
+
+  <main>
+    <section class="panel" id="login" hidden>
+      <h2>Masuk admin</h2>
+      <label for="fKey">Kunci admin</label>
+      <input type="password" id="fKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="byzan-xxxx-xxxx-xxxx-xxxx">
+      <div class="btns"><button type="button" class="btn orange" id="btnLogin">Masuk</button></div>
+      <p class="status" id="loginMsg"></p>
+    </section>
+
+    <section id="board" hidden>
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="Cari nama atau jabatan" style="font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit">
+        <button type="button" class="btn ghost" id="btnRefresh">Muat ulang</button>
+        <a class="btn" id="btnNewCard" href="index.html" style="text-decoration:none;display:inline-block">Kartu baru</a>
+      </div>
+      <div class="grid" id="grid"></div>
+      <p class="status" id="empty" hidden>Belum ada data yang cocok.</p>
+    </section>
+  </main>
+
+  <div class="modal" id="modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" id="sheet"></div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="cardlib.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

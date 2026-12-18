@@ -6,7 +6,6 @@
   const W = 600, H = 1050;               // ukuran desain master
   const FRAME_TOP = 100, FRAME_BOTTOM = 657; // area foto di kartu depan
   const FRAME_H = FRAME_BOTTOM - FRAME_TOP;
-  const NAME_GREEN = '#085E2D';
   const LS_KEY = 'byzan_idcard_v1';
   const $ = (s) => document.querySelector(s);
 
@@ -26,189 +25,39 @@
     saved: null,          // {slug, token, photoUrl, photoVersion}
   };
 
-  let imgFront, imgBack, imgMock;
+  let libReady = false;
   const cvFront = $('#cvFront'), cvBack = $('#cvBack'), cvMock = $('#cvMock');
 
   // ------------------------------------------------------------- utilities
-  const loadImg = (src) => new Promise((res, rej) => {
-    const i = new Image();
-    i.onload = () => res(i);
-    i.onerror = () => rej(new Error('Gagal memuat ' + src));
-    i.src = src;
-  });
-
-  function rr(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  function idNumber() {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(state.birth || '');
-    return m ? '00' + m[3] + m[2] + m[1] : '';
-  }
+  const loadImgCors = (src) => CardLib.loadImg(src, true);
 
   function setStatus(el, text, kind) {
     el.textContent = text || '';
     el.className = 'status' + (kind ? ' ' + kind : '');
   }
 
-  // --------------------------------------------------------- foto: transform
-  function photoTransform() {
+  // --------------------------------------------------------- gambar kartu (lewat CardLib)
+  const photoTransform = () => {
     const p = state.photo;
-    const b = p.base || { s: 1, tx: 0, ty: 0 };
-    const px = W / 2, py = FRAME_TOP + FRAME_H / 2;
-    const s = b.s * p.zoom;
+    return CardLib.composeTransform(p.base, p.zoom, p.dx, p.dy);
+  };
+  function frontData() {
+    const p = state.photo;
     return {
-      s,
-      tx: px - (px - b.tx) * p.zoom + p.dx,
-      ty: py - (py - b.ty) * p.zoom + p.dy,
+      nickname: state.nickname, role: state.role, birth: state.birth,
+      photo: p.canvas ? Object.assign({ img: p.canvas }, photoTransform()) : null,
     };
   }
-
-  // ----------------------------------------------------------- gambar depan
-  function drawFront(ctx) {
-    ctx.drawImage(imgFront, 0, 0, W, H);
-
-    const p = state.photo;
-    if (p.canvas) {
-      const t = photoTransform();
-      ctx.save();
-      // area foto: persegi dengan sudut kanan-bawah melengkung (sama dengan desain)
-      ctx.beginPath();
-      ctx.moveTo(0, FRAME_TOP);
-      ctx.lineTo(W, FRAME_TOP);
-      ctx.lineTo(W, 542);
-      ctx.arc(485, 542, 115, 0, Math.PI / 2, false);
-      ctx.lineTo(0, FRAME_BOTTOM);
-      ctx.closePath();
-      ctx.clip();
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(p.canvas, t.tx, t.ty, p.canvas.width * t.s, p.canvas.height * t.s);
-      ctx.restore();
-    }
-
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'left';
-
-    const nick = state.nickname.trim();
-    if (nick) {
-      let size = 74;
-      ctx.font = `700 ${size}px Montserrat, sans-serif`;
-      while (ctx.measureText(nick).width > 500 && size > 28) {
-        size -= 2;
-        ctx.font = `700 ${size}px Montserrat, sans-serif`;
-      }
-      ctx.fillStyle = NAME_GREEN;
-      ctx.fillText(nick, 46, 786);
-    }
-
-    if (state.role) {
-      ctx.fillStyle = '#111';
-      ctx.font = '400 22px Montserrat, sans-serif';
-      ctx.fillText('As ' + state.role, 55, 857);
-    }
-
-    const id = idNumber();
-    if (id) {
-      ctx.fillStyle = '#111';
-      ctx.font = '400 13.5px Montserrat, sans-serif';
-      ctx.fillText('ID No', 441, 920);
-      ctx.fillText(id, 441, 939);
-    }
-  }
-
-  // --------------------------------------------------------- gambar belakang
-  function drawBack(ctx) {
-    ctx.drawImage(imgBack, 0, 0, W, H);
-    if (!state.qrUrl) return;
-
-    const bx = 164, by = 466, bs = 272;
-    ctx.fillStyle = '#fff';
-    rr(ctx, bx, by, bs, bs, 14);
-    ctx.fill();
-
-    const qr = qrcode(0, 'M');
-    qr.addData(state.qrUrl);
-    qr.make();
-    const n = qr.getModuleCount();
-    const inner = 228;
-    const x0 = bx + (bs - inner) / 2, y0 = by + (bs - inner) / 2;
-    const m = inner / n;
-    ctx.fillStyle = '#000';
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        if (!qr.isDark(r, c)) continue;
-        const x = Math.floor(x0 + c * m), y = Math.floor(y0 + r * m);
-        const w = Math.ceil(x0 + (c + 1) * m) - x, h = Math.ceil(y0 + (r + 1) * m) - y;
-        ctx.fillRect(x, y, w, h);
-      }
-    }
-  }
-
-  // ------------------------------------------------------------------ mockup
-  // Posisi kartu pada foto mockup (assets/mockup.jpg, 1254 x 1254)
-  const SLOT_FRONT = { x: 186, y: 560, w: 360, h: 571 };
-  const SLOT_BACK = { x: 710, y: 560, w: 360, h: 571 };
-
-  function drawInSlot(ctx, art, s) {
-    // 1) tutup kartu contoh di dalam sleeve plastik
-    const fill = ctx.createLinearGradient(0, s.y, 0, s.y + s.h);
-    fill.addColorStop(0, '#f7f7f6');
-    fill.addColorStop(1, '#e8e8e7');
-    ctx.fillStyle = fill;
-    rr(ctx, s.x - 1, s.y - 1, s.w + 2, s.h + 2, 24);
-    ctx.fill();
-
-    // 2) kartu kita, tinggi penuh, rasio asli (nggak ditarik), di tengah slot
-    const h = s.h, w = (h * W) / H;
-    const x = s.x + (s.w - w) / 2, y = s.y;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.28)';
-    ctx.shadowBlur = 7;
-    ctx.shadowOffsetY = 1;
-    ctx.fillStyle = '#fff';
-    rr(ctx, x, y, w, h, 17);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    rr(ctx, x, y, w, h, 17);
-    ctx.clip();
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(art, x, y, w, h);
-    ctx.restore();
-
-    // 3) pantulan plastik tipis di atas semuanya
-    ctx.save();
-    rr(ctx, s.x, s.y, s.w, s.h, 22);
-    ctx.clip();
-    const gl = ctx.createLinearGradient(s.x, s.y, s.x + s.w, s.y + s.h);
-    gl.addColorStop(0, 'rgba(255,255,255,.20)');
-    gl.addColorStop(0.35, 'rgba(255,255,255,0)');
-    gl.addColorStop(0.7, 'rgba(255,255,255,0)');
-    gl.addColorStop(1, 'rgba(255,255,255,.10)');
-    ctx.fillStyle = gl;
-    ctx.fillRect(s.x, s.y, s.w, s.h);
-    ctx.restore();
-  }
-
+  const drawFront = (ctx) => CardLib.drawFront(ctx, frontData());
+  const drawBack = (ctx) => CardLib.drawBack(ctx, state.qrUrl);
   function drawMock() {
-    const ctx = cvMock.getContext('2d');
-    ctx.drawImage(imgMock, 0, 0, cvMock.width, cvMock.height);
-    drawInSlot(ctx, cvFront, SLOT_FRONT);
-    drawInSlot(ctx, cvBack, SLOT_BACK);
+    CardLib.drawMockup(cvMock.getContext('2d'), cvMock.width, cvMock.height, cvFront, cvBack);
   }
 
   // --------------------------------------------------------------- redraw
   let rafId = 0;
   function redraw() {
-    if (!imgFront) return;
+    if (!libReady) return;
     cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(() => {
       const fx = cvFront.getContext('2d');
@@ -471,6 +320,7 @@
   function applyPhoto(cut, face) {
     const p = state.photo;
     p.raw = cut; p.face = face;
+    p.bw = true; p.smooth = 2; p.contrast = 1.15;
     rebuildPhoto();
     autoFrame();
     $('#photoLabel').textContent = 'Ganti foto';
@@ -512,16 +362,29 @@
     return new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.88));
   }
 
-  async function uploadPhoto(slug) {
-    const blob = await makeProfileJpg();
-    const path = `${slug}/${Date.now()}.jpg`;
+  async function uploadBlob(slug, blob, ext, type) {
+    const path = `${slug}/${Date.now()}-${randStr(4)}.${ext}`;
     const res = await sb(`/storage/v1/object/${CFG.BUCKET}/${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false' },
+      headers: { 'Content-Type': type, 'x-upsert': 'false' },
       body: blob,
     });
     if (!res.ok) throw new Error('Upload foto gagal (' + res.status + ')');
     return `${CFG.SUPABASE_URL}/storage/v1/object/public/${CFG.BUCKET}/${path}`;
+  }
+
+  // foto tanpa background (hitam-putih) + posisi, supaya bisa diedit lagi nanti
+  async function makeCutout() {
+    const p = state.photo, cv = p.canvas;
+    const k = Math.min(1, 900 / Math.max(cv.width, cv.height));
+    const up = document.createElement('canvas');
+    up.width = Math.round(cv.width * k); up.height = Math.round(cv.height * k);
+    up.getContext('2d').drawImage(cv, 0, 0, up.width, up.height);
+    const b = p.base || { s: 1, tx: 0, ty: 0 };
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    const meta = { w: up.width, h: up.height, base: { s: r3(b.s / k), tx: r3(b.tx), ty: r3(b.ty) }, zoom: r3(p.zoom), dx: r3(p.dx), dy: r3(p.dy) };
+    const blob = await new Promise((r) => up.toBlob(r, 'image/png'));
+    return { blob, meta };
   }
 
   async function rpcSave(slug, token, data) {
@@ -551,7 +414,7 @@
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({
         form: { nickname: state.nickname, fullName: state.fullName, role: state.role, birth: state.birth, email: state.email, wa: state.wa, ig: state.ig },
-        saved: state.saved ? { slug: state.saved.slug, token: state.saved.token, photoUrl: state.saved.photoUrl } : null,
+        saved: state.saved ? { slug: state.saved.slug, token: state.saved.token, photoUrl: state.saved.photoUrl, cutoutUrl: state.saved.cutoutUrl, photoMeta: state.saved.photoMeta } : null,
       }));
     } catch (e) { /* mode privat, abaikan */ }
   }
@@ -567,16 +430,23 @@
       let slug = state.saved ? state.saved.slug : slugify(state.nickname) + '-' + randStr(5);
       const token = state.saved ? state.saved.token : randHex(24);
       let photoUrl = state.saved ? state.saved.photoUrl : null;
+      let cutoutUrl = state.saved ? state.saved.cutoutUrl : null;
+      let photoMeta = state.saved ? state.saved.photoMeta : null;
       const needPhoto = !state.saved || state.saved.photoVersion !== state.photo.version || !photoUrl;
 
       for (let attempt = 0; attempt < 4; attempt++) {
         try {
-          if (needPhoto) photoUrl = await uploadPhoto(slug);
+          if (needPhoto) {
+            photoUrl = await uploadBlob(slug, await makeProfileJpg(), 'jpg', 'image/jpeg');
+            const c = await makeCutout();
+            cutoutUrl = await uploadBlob(slug, c.blob, 'png', 'image/png');
+            photoMeta = c.meta;
+          }
           setStatus(st, 'Menyimpan profil...');
           await rpcSave(slug, token, {
             full_name: state.fullName.trim(), nickname: state.nickname.trim(), role: state.role,
             birth_date: state.birth, email: state.email.trim(), whatsapp: state.wa.trim(), instagram: state.ig.trim(),
-            photo_url: photoUrl,
+            photo_url: photoUrl, cutout_url: cutoutUrl, photo_meta: photoMeta,
           });
           break;
         } catch (e) {
@@ -587,7 +457,7 @@
           throw e;
         }
       }
-      state.saved = { slug, token, photoUrl, photoVersion: state.photo.version };
+      state.saved = { slug, token, photoUrl, cutoutUrl, photoMeta, photoVersion: state.photo.version };
       state.qrUrl = profileUrl(slug);
       persistLocal();
       redraw();
@@ -693,11 +563,46 @@
       const map = { '#fNick': 'nickname', '#fFull': 'fullName', '#fRole': 'role', '#fBirth': 'birth', '#fEmail': 'email', '#fWa': 'wa', '#fIg': 'ig' };
       for (const [sel, key] of Object.entries(map)) { if (f[key]) { state[key] = f[key]; $(sel).value = f[key]; } }
       if (raw.saved && raw.saved.slug) {
-        state.saved = { slug: raw.saved.slug, token: raw.saved.token, photoUrl: raw.saved.photoUrl, photoVersion: -1 };
-        state.qrUrl = profileUrl(raw.saved.slug);
-        setStatus($('#saveStatus'), 'Profil kamu sebelumnya masih tersimpan. Pilih foto lagi, lalu tekan "Perbarui profil" kalau ada yang berubah.', '');
+        const sv = raw.saved;
+        state.saved = { slug: sv.slug, token: sv.token, photoUrl: sv.photoUrl, cutoutUrl: sv.cutoutUrl, photoMeta: sv.photoMeta, photoVersion: -1 };
+        state.qrUrl = profileUrl(sv.slug);
+        setStatus($('#saveStatus'), 'Profil ini sudah tersimpan. Ubah yang perlu, lalu tekan "Perbarui profil".', '');
       }
     } catch (e) { /* abaikan */ }
+  }
+
+  // mode edit: muat foto lama (hasil simpanan) supaya bisa diatur ulang tanpa upload lagi
+  async function loadExisting() {
+    const sv = state.saved;
+    if (!sv || (!sv.cutoutUrl && !sv.photoUrl)) return;
+    const st = $('#photoStatus');
+    setStatus(st, 'Memuat foto lama...');
+    try {
+      const useCutout = !!(sv.cutoutUrl && sv.photoMeta);
+      const img = await loadImgCors(useCutout ? sv.cutoutUrl : sv.photoUrl);
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      cv.getContext('2d').drawImage(img, 0, 0);
+      const p = state.photo;
+      p.raw = cv; p.face = null; p.bw = false; p.smooth = 0; p.contrast = 1;
+      rebuildPhoto();
+      if (useCutout) {
+        const m = sv.photoMeta;
+        p.base = { s: m.base.s, tx: m.base.tx, ty: m.base.ty };
+        p.zoom = m.zoom || 1; p.dx = m.dx || 0; p.dy = m.dy || 0;
+      } else {
+        p.base = { s: 1, tx: 0, ty: CardLib.FRAME_TOP }; // JPG lama = tepat area foto kartu
+        p.zoom = 1; p.dx = 0; p.dy = 0;
+      }
+      sv.photoVersion = p.version;
+      syncSliders();
+      $('#photoLabel').textContent = 'Ganti foto';
+      setStatus(st, useCutout ? 'Foto lama sudah dimuat. Atur lagi lewat "Atur foto manual", atau pilih foto baru.' : 'Foto lama dimuat apa adanya. Pilih foto baru kalau mau mengganti.', 'ok');
+      redraw();
+    } catch (e) {
+      console.error(e);
+      setStatus(st, 'Foto lama gagal dimuat. Pilih foto lagi.', 'err');
+    }
   }
 
   async function init() {
@@ -705,21 +610,17 @@
     restoreLocal();
     syncSliders();
     try {
-      [imgFront, imgBack, imgMock] = await Promise.all([
-        loadImg('assets/front.png'),
-        loadImg('assets/back.png'),
-        loadImg('assets/mockup.jpg'),
-        document.fonts.load('700 74px Montserrat'),
-        document.fonts.load('400 22px Montserrat'),
-      ]);
+      await CardLib.ready();
+      libReady = true;
     } catch (e) {
       console.error(e);
       setStatus($('#saveStatus'), 'Gagal memuat desain kartu. Muat ulang halaman.', 'err');
       return;
     }
+    if (/[?&]edit=/.test(location.search)) { const a = $('#backAdmin'); if (a) a.hidden = false; }
     redraw();
-    // hook untuk pengujian
-    window.__idcard = { state, redraw, applyPhoto, renderExport, autoFrame, rebuildPhoto };
+    window.__idcard = { state, redraw, applyPhoto, renderExport, autoFrame, rebuildPhoto, loadExisting };
+    loadExisting();
   }
   init();
 })();
