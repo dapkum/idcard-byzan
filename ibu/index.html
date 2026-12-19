@@ -20,5 +20,24 @@
   <div class="bg"></div>
   <div class="wrap"><img src="foto.jpg" alt="Foto keluarga"></div>
   <div class="run"><span>Terima kasih atas kehadiran dan doa Bapak/Ibu/Saudara sekalian dalam tahlil dan doa bersama 100 harian almarhumah Ibu Purwati. Semoga Allah SWT membalas semua kebaikan dengan sebaik-baik balasan. Aamiin. &nbsp;&bull;&nbsp; Keluarga Besar Bpk. Ahmad Sutriyono</span></div>
+<script>
+(function(){
+  var last=null;
+  function check(){
+    try{
+      var x=new XMLHttpRequest();
+      x.open('GET','index.html?t='+new Date().getTime(),true);
+      x.onload=function(){
+        if(x.status!==200) return;
+        if(last===null){ last=x.responseText; return; }
+        if(x.responseText!==last){ location.reload(true); }
+      };
+      x.send();
+    }catch(e){}
+  }
+  check();
+  setInterval(check,20000);
+})();
+</script>
 </body>
 </html>
